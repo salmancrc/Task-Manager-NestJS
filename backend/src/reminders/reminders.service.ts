@@ -42,24 +42,35 @@ export class RemindersService {
   ): Promise<Reminder | null> {
     const type = getReminderType(task);
 
-    if (!type) {
+    if (!type || !task.dueDate) {
       await this.prisma.reminder.deleteMany({
         where: { taskId: task.id },
       });
       return null;
     }
 
+    const existing = await this.prisma.reminder.findUnique({
+      where: { taskId: task.id },
+    });
+
+    if (
+      existing?.type === type &&
+      existing.dueAt.getTime() === task.dueDate.getTime()
+    ) {
+      return existing;
+    }
+
     return this.prisma.reminder.upsert({
       where: { taskId: task.id },
       create: {
         type,
-        dueAt: task.dueDate!,
+        dueAt: task.dueDate,
         taskId: task.id,
         userId: task.userId,
       },
       update: {
         type,
-        dueAt: task.dueDate!,
+        dueAt: task.dueDate,
         readAt: null,
       },
     });

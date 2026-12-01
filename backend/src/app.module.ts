@@ -11,6 +11,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { validateEnvironment } from './config/env.validation';
 import { RedisModule } from './redis/redis.module';
 import { RemindersModule } from './reminders/reminders.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { RemindersModule } from './reminders/reminders.module';
     PrismaModule,
     AuthModule,
     RedisModule,
+    ScheduleModule.forRoot(),
     RemindersModule,
   ],
   controllers: [AppController],
