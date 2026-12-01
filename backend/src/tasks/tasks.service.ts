@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { RemindersService } from '../reminders/reminders.service';
 import { Task } from '@prisma/client';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
@@ -21,6 +22,7 @@ export class TasksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly reminders: RemindersService,
   ) {}
 
   async findAll(
@@ -133,6 +135,7 @@ export class TasksService {
       include: { tags: true },
     });
     await this.invalidateTaskListCache(userId);
+    await this.reminders.syncTaskReminder(task);
     return task;
   }
 
@@ -165,6 +168,7 @@ export class TasksService {
       include: { tags: true },
     });
     await this.invalidateTaskListCache(userId);
+    await this.reminders.syncTaskReminder(task);
     return task;
   }
 
@@ -178,6 +182,7 @@ export class TasksService {
       include: { tags: true },
     });
     await this.invalidateTaskListCache(userId);
+    await this.reminders.syncTaskReminder(task);
     return task;
   }
 
@@ -219,6 +224,7 @@ export class TasksService {
       include: { tags: true },
     });
     await this.invalidateTaskListCache(userId);
+    await this.reminders.syncTaskReminder(restoredTask);
     return restoredTask;
   }
 
