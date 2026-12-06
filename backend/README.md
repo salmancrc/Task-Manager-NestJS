@@ -61,6 +61,11 @@ The backend configuration defaults to `REDIS_HOST=localhost` and
 different address. On startup, NestJS connects to Redis and checks the
 connection with `PING`; Redis should be running before you start the backend.
 
+For the upcoming AI task breakdown feature, set `GEMINI_API_KEY` in your local
+`backend/.env` file and in your deployment platform's secret environment
+settings. Keep this key private and out of source control. It is optional until
+the AI feature is enabled.
+
 The injectable `RedisService` provides basic string operations: `set(key,
 value, ttlSeconds?)` stores a value and optionally expires it after the given
 number of seconds, `get(key)` returns the value or `null` if it is missing, and

@@ -46,6 +46,11 @@ class EnvironmentVariables {
   JWT_SECRET!: string;
 
   @IsOptional()
+  @IsString()
+  @MinLength(1)
+  GEMINI_API_KEY?: string;
+
+  @IsOptional()
   @IsUrl({ protocols: ['http', 'https'], require_tld: false })
   FRONTEND_URL?: string;
 }
