@@ -12,6 +12,7 @@ import { validateEnvironment } from './config/env.validation';
 import { RedisModule } from './redis/redis.module';
 import { RemindersModule } from './reminders/reminders.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     RedisModule,
     ScheduleModule.forRoot(),
     RemindersModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [

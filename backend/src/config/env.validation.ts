@@ -50,6 +50,10 @@ class EnvironmentVariables {
   @MinLength(1)
   GEMINI_API_KEY?: string;
 
+  @IsString()
+  @IsNotEmpty()
+  GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
   @IsOptional()
   @IsUrl({ protocols: ['http', 'https'], require_tld: false })
   FRONTEND_URL?: string;
