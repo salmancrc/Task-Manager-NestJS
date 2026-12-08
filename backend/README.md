@@ -1,140 +1,129 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Task Manager API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS REST API for the Task Manager application. PostgreSQL and Prisma persist
+application data; Redis caches the default task list; scheduled reminders and
+optional Gemini-powered task breakdowns are provided by the API.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Requirements
 
-## Description
+- Node.js 22+
+- pnpm
+- PostgreSQL
+- Docker Compose for local Redis or the containerized deployment
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Local development
 
-## Project setup
+Run these commands from the `backend` directory:
 
 ```bash
-$ pnpm install
+pnpm install
+cp .env.example .env
 ```
 
-## Run Redis locally
+Set `DATABASE_URL` in `.env` to a running PostgreSQL database. PostgreSQL is
+not included in the development Redis Compose file.
 
-Start Redis from the `backend` directory:
+Start Redis for a backend running directly on your machine:
 
 ```bash
 docker compose -f docker-compose.redis.yml up -d
-```
-
-Check that Redis is ready:
-
-```bash
 docker compose -f docker-compose.redis.yml exec redis redis-cli ping
 ```
 
-The expected response is `PONG`. A backend running on your computer can reach
-Redis at `localhost:6379`. Redis data is stored in the `redis_data` Docker
-volume and survives container restarts.
-
-Stop Redis when you are done:
+The expected response is `PONG`. Apply the checked-in migrations and start the
+API:
 
 ```bash
-docker compose -f docker-compose.redis.yml stop
+pnpm exec prisma migrate deploy
+pnpm run start:dev
 ```
 
-This starts Redis only. Start the backend separately with `pnpm run start:dev`.
-The backend configuration defaults to `REDIS_HOST=localhost` and
-`REDIS_PORT=6379`. Override these environment variables when Redis runs at a
-different address. On startup, NestJS connects to Redis and checks the
-connection with `PING`; Redis should be running before you start the backend.
+The API listens on port `3000` by default. OpenAPI documentation is available
+at `http://localhost:3000/api`; the health endpoint is `GET /health`.
 
-For the upcoming AI task breakdown feature, set `GEMINI_API_KEY` in your local
-`backend/.env` file and in your deployment platform's secret environment
-settings. Keep this key private and out of source control. It is optional until
-the AI feature is enabled.
+## Configuration
 
-The injectable `RedisService` provides basic string operations: `set(key,
-value, ttlSeconds?)` stores a value and optionally expires it after the given
-number of seconds, `get(key)` returns the value or `null` if it is missing, and
-`delete(key)` removes the key and returns the number of keys deleted.
+Set these variables in `backend/.env` for local development and in your
+deployment environment or secret manager for production. Never commit real
+secrets.
 
-The task service demonstrates caching: each user's default first page of tasks
-is cached for 60 seconds. Filtered or paginated requests go directly to the
-database. Creating, updating, deleting, or restoring a task clears that user's
-cached default list.
+| Variable | Required | Default / purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL connection URL |
+| `JWT_SECRET` | Yes | Signs authentication tokens; at least 32 characters in production |
+| `FRONTEND_URL` | Production | Allowed frontend origin, such as `https://app.example.com`; no path |
+| `NODE_ENV` | No | Defaults to `development`; set to `production` for deployment |
+| `PORT` | No | Defaults to `3000`; the Docker image health check expects port `3000` |
+| `REDIS_HOST` | No | Defaults to `localhost`; container deployment connects to Compose service `redis` |
+| `REDIS_PORT` | No | Defaults to `6379` |
+| `GEMINI_API_KEY` | No | Enables AI task suggestions; keep this key on the backend |
+| `GEMINI_MODEL` | No | Defaults to `gemini-3.5-flash-lite` |
 
-## Compile and run the project
+`FRONTEND_URL` must exactly match the browser origin: `localhost` and
+`127.0.0.1` are different origins. In production, serve the frontend and API
+over HTTPS and keep them on the same site so authentication cookies work as
+intended.
 
-```bash
-# development
-$ pnpm run start
+## Container deployment
 
-# watch mode
-$ pnpm run start:dev
+The Docker Compose stack builds the API image and starts a private Redis
+service. PostgreSQL remains external and must be reachable from the backend
+container. The container entrypoint applies committed Prisma migrations before
+starting the API.
 
-# production mode
-$ pnpm run start:prod
-```
+1. Copy `.env.example` to `.env`.
+2. Set `DATABASE_URL`, `JWT_SECRET`, and `FRONTEND_URL` to deployment values.
+   Set `GEMINI_API_KEY` if AI suggestions should be enabled.
+3. Start the stack:
 
-## Database migrations and seed data
+   ```bash
+   docker compose up --build -d
+   ```
 
-Create and review migrations during development, then commit the generated
-`prisma/migrations` directory:
+4. Check the API and logs:
+
+   ```bash
+   curl http://localhost:3000/health
+   docker compose logs -f backend
+   ```
+
+Redis is used as a cache, so its cached values can be recreated if the service
+restarts. When deploying outside this Compose stack, configure `REDIS_HOST`
+and `REDIS_PORT` to point to a reachable Redis service. Back up PostgreSQL
+before applying production migrations.
+
+## Database operations
+
+Create a migration during development, review it, and commit the generated
+`prisma/migrations` files:
 
 ```bash
 pnpm exec prisma migrate dev --name describe_your_change
 ```
 
-Apply committed migrations to an existing database with:
+Apply committed migrations to an existing database:
 
 ```bash
 pnpm db:migrate:deploy
 ```
 
-The Docker entrypoint runs `prisma migrate deploy` before starting the API. The
-container therefore needs a reachable `DATABASE_URL`; startup stops if a
-migration fails. Back up production databases before deploying schema changes.
-
-Seeding is an explicit, repeatable operation and does not run automatically in
-Docker or production startup. Set `SEED_USER_EMAIL` and `SEED_USER_PASSWORD`
-(at least 6 characters) in the environment, then run:
+Seeding is explicit and should not run automatically in production. Set
+`SEED_USER_EMAIL` and `SEED_USER_PASSWORD`, then run:
 
 ```bash
 pnpm db:seed
 ```
 
-The seed creates the configured user with a bcrypt-hashed password if that
-email does not already exist, then ensures three sample tasks exist for that
-user. Re-running it does not duplicate the user or sample tasks and does not
-change an existing user's password. Keep seed credentials out of source
-control.
+The seed creates a demo user and sample tasks. Do not use demo credentials in
+production.
 
-## Production frontend and API URLs
+## Quality checks
 
-The frontend reads its API origin from `VITE_API_URL` at build time. For local
-development it defaults to `http://localhost:3000`; for a deployed frontend,
-set it to the backend's public HTTPS origin before building.
+```bash
+pnpm run build
+pnpm exec eslint "src/**/*.ts"
+```
 
-The backend uses `FRONTEND_URL` as its single allowed CORS origin and requires
-it in production. Set it to the deployed frontend's origin only (scheme and
-host, no path), for example `https://app.example.com`. CORS credentials remain
-enabled for the authentication cookies.
-
-Because the app uses `SameSite=Lax` cookies, host the frontend and API on the
-same site, such as `app.example.com` and `api.example.com`, and serve both over
-HTTPS in production. Configure `DATABASE_URL`, `JWT_SECRET`, and `FRONTEND_URL`
-as runtime environment variables; do not bake them into the image. The Docker
-Compose service reads these values from the backend `.env` file.
+CI runs lint and build checks and builds the backend Docker image. Automated
+backend test scripts are not currently configured. See the
+[frontend README](../frontend/README.md) for frontend setup.
