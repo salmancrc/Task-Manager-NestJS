@@ -1,0 +1,173 @@
+import { useState } from 'react'
+import { useCreateTask } from '../../hooks/useCreateTask'
+import { useTaskBreakdown } from '../../hooks/useTaskBreakdown'
+import { Button } from '../ui/Button'
+
+export function AiTaskBreakdown() {
+  const [goal, setGoal] = useState('')
+  const [suggestions, setSuggestions] = useState<string[]>([])
+  const [selected, setSelected] = useState<number[]>([])
+  const [error, setError] = useState('')
+  const breakdown = useTaskBreakdown()
+  const createTask = useCreateTask()
+
+  const handleGenerate = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setSuggestions([])
+    setSelected([])
+
+    try {
+      const tasks = await breakdown.mutateAsync(goal.trim())
+      setSuggestions(tasks)
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Could not generate task suggestions.',
+      )
+    }
+  }
+
+  const toggleSelected = (index: number) => {
+    setSelected((current) =>
+      current.includes(index)
+        ? current.filter((selectedIndex) => selectedIndex !== index)
+        : [...current, index],
+    )
+  }
+
+  const handleSaveSelected = async () => {
+    const selectedTasks = selected
+      .map((index) => ({ index, title: suggestions[index]?.trim() }))
+      .filter(
+        (task): task is { index: number; title: string } =>
+          Boolean(task.title),
+      )
+
+    const results = await Promise.allSettled(
+      selectedTasks.map(({ title }) =>
+        createTask.mutateAsync({ title }),
+      ),
+    )
+    const failedIndexes = results.flatMap((result, index) =>
+      result.status === 'rejected' ? [selectedTasks[index].index] : [],
+    )
+    const createdCount = results.length - failedIndexes.length
+
+    if (createdCount === results.length) {
+      setSuggestions([])
+      setSelected([])
+      setGoal('')
+      setError('')
+      return
+    }
+
+    if (createdCount > 0) {
+      const remainingTasks = suggestions.filter((_, index) =>
+        failedIndexes.includes(index),
+      )
+      setSuggestions(remainingTasks)
+      setSelected(remainingTasks.map((_, index) => index))
+    }
+
+    setError(
+      createdCount > 0
+        ? `Added ${createdCount} task(s). Some could not be saved; try again.`
+        : 'Could not save the selected tasks. Please try again.',
+    )
+  }
+
+  const isPending = breakdown.isPending || createTask.isPending
+
+  return (
+    <section className="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-5">
+      <div className="mb-4">
+        <h2 className="text-base font-semibold text-white">Plan with AI</h2>
+        <p className="mt-1 text-sm text-gray-400">
+          Describe a goal. Review the suggestions before adding them to your tasks.
+        </p>
+      </div>
+
+      <form onSubmit={handleGenerate} className="flex flex-col gap-3 sm:flex-row">
+        <label className="sr-only" htmlFor="ai-task-goal">
+          Describe your goal
+        </label>
+        <textarea
+          id="ai-task-goal"
+          value={goal}
+          onChange={(event) => setGoal(event.target.value)}
+          maxLength={500}
+          required
+          rows={2}
+          placeholder="e.g. Prepare for my biology exam next week"
+          className="min-h-12 flex-1 resize-y rounded-lg border border-gray-700 bg-gray-900 px-4 py-3 text-sm text-white placeholder-gray-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 disabled:opacity-60"
+          disabled={isPending}
+        />
+        <Button
+          type="submit"
+          disabled={!goal.trim() || goal.length > 500 || isPending}
+          className="self-end sm:self-stretch"
+        >
+          {breakdown.isPending ? 'Generating...' : 'Suggest tasks'}
+        </Button>
+      </form>
+
+      <p className="mt-1 text-right text-xs text-gray-500">{goal.length}/500</p>
+
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-rose-300">
+          {error}
+        </p>
+      )}
+
+      {suggestions.length > 0 && (
+        <div className="mt-5 border-t border-gray-800 pt-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-medium text-gray-200">
+              Choose and edit the tasks to add:
+            </p>
+            <Button
+              variant="primary"
+              onClick={handleSaveSelected}
+              disabled={selected.length === 0 || isPending}
+              className="!px-3 !py-1.5 text-xs"
+            >
+              {createTask.isPending ? 'Saving...' : `Add selected (${selected.length})`}
+            </Button>
+          </div>
+
+          <ul className="flex flex-col gap-2">
+            {suggestions.map((suggestion, index) => (
+              <li key={`${index}-${suggestion}`} className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(index)}
+                  onChange={() => toggleSelected(index)}
+                  aria-label={`Select suggestion ${index + 1}`}
+                  className="h-4 w-4 shrink-0 accent-indigo-500"
+                  disabled={isPending}
+                />
+                <input
+                  type="text"
+                  value={suggestion}
+                  maxLength={200}
+                  aria-label={`Edit suggested task ${index + 1}`}
+                  onChange={(event) =>
+                    setSuggestions((current) =>
+                      current.map((task, taskIndex) =>
+                        taskIndex === index ? event.target.value : task,
+                      ),
+                    )
+                  }
+                  className="min-w-0 flex-1 rounded-lg border border-gray-800 bg-gray-900/70 px-3 py-2 text-sm text-gray-200 outline-none focus:border-indigo-500"
+                  disabled={isPending}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  )
+}
