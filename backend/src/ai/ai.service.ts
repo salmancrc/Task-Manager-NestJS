@@ -5,7 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { GoogleGenAI } from '@google/genai';
+import { ApiError, GoogleGenAI } from '@google/genai';
 
 const taskBreakdownSchema = {
   type: 'object',
@@ -62,8 +62,14 @@ export class AiService {
       });
       output = response.text;
     } catch (error) {
-      const errorName = error instanceof Error ? error.name : 'UnknownError';
-      this.logger.error(`Gemini request failed (${errorName})`);
+      if (error instanceof ApiError) {
+        this.logger.error(
+          `Gemini request failed (HTTP ${error.status}): ${error.message}`,
+        );
+      } else {
+        const errorName = error instanceof Error ? error.name : 'UnknownError';
+        this.logger.error(`Gemini request failed (${errorName})`);
+      }
       throw new BadGatewayException('AI task suggestions are unavailable');
     }
 
