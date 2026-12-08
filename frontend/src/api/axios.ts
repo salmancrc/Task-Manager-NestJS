@@ -87,13 +87,14 @@ apiClient.interceptors.response.use(
       originalRequest.url?.includes("/auth/signin") ||
       originalRequest.url?.includes("/auth/signup") ||
       originalRequest.url?.includes("/auth/refresh");
+    const isAiEndpoint = originalRequest.url?.startsWith("/ai/") ?? false;
 
-    if (status === 403) {
+    if (status === 403 && !isAiEndpoint) {
       redirectWithToast("/", message);
       return Promise.reject(createApiError(error, message));
     }
 
-    if (typeof status === "number" && status >= 500) {
+    if (typeof status === "number" && status >= 500 && !isAiEndpoint) {
       redirectWithToast("/error", message);
       return Promise.reject(createApiError(error, message));
     }
@@ -145,7 +146,7 @@ apiClient.interceptors.response.use(
       return apiClient(originalRequest);
     }
 
-    if (!isAuthEndpoint) onApiError?.(message);
+    if (!isAuthEndpoint && !isAiEndpoint) onApiError?.(message);
     return Promise.reject(createApiError(error, message));
   },
 );

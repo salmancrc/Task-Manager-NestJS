@@ -1,15 +1,18 @@
 import { useState } from 'react'
 import { useCreateTask } from '../../hooks/useCreateTask'
 import { useTaskBreakdown } from '../../hooks/useTaskBreakdown'
+import { useToast } from '../../context/toast'
 import { Button } from '../ui/Button'
 
 export function AiTaskBreakdown() {
   const [goal, setGoal] = useState('')
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [selected, setSelected] = useState<number[]>([])
-  const [error, setError] = useState('')
+  const [error, setError] = useState<string>('')
+  const [isSaving, setIsSaving] = useState<boolean>(false)
   const breakdown = useTaskBreakdown()
   const createTask = useCreateTask()
+  const { showToast } = useToast()
 
   const handleGenerate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -42,33 +45,55 @@ export function AiTaskBreakdown() {
       .map((index) => ({ index, title: suggestions[index]?.trim() }))
       .filter(
         (task): task is { index: number; title: string } =>
-          Boolean(task.title),
+          Boolean(task.title && task.title.length <= 200),
       )
 
+    if (selectedTasks.length === 0) {
+      setError('Select at least one task with a title to save.')
+      return
+    }
+
+    setIsSaving(true)
     const results = await Promise.allSettled(
-      selectedTasks.map(({ title }) =>
-        createTask.mutateAsync({ title }),
+      selectedTasks.map(({ title }) => createTask.mutateAsync({ title })),
+    )
+    setIsSaving(false)
+    const successfulIndexes = new Set(
+      results.flatMap((result, index) =>
+        result.status === 'fulfilled' ? [selectedTasks[index].index] : [],
       ),
     )
     const failedIndexes = results.flatMap((result, index) =>
       result.status === 'rejected' ? [selectedTasks[index].index] : [],
     )
-    const createdCount = results.length - failedIndexes.length
+    const createdCount = successfulIndexes.size
 
-    if (createdCount === results.length) {
+    if (failedIndexes.length === 0) {
       setSuggestions([])
       setSelected([])
       setGoal('')
       setError('')
+      showToast(
+        `Added ${createdCount} task${createdCount === 1 ? '' : 's'}.`,
+        'success',
+      )
       return
     }
 
     if (createdCount > 0) {
-      const remainingTasks = suggestions.filter((_, index) =>
-        failedIndexes.includes(index),
+      const remaining = suggestions.flatMap((task, index) =>
+        successfulIndexes.has(index) ? [] : [{ index, task }],
       )
-      setSuggestions(remainingTasks)
-      setSelected(remainingTasks.map((_, index) => index))
+      setSuggestions(remaining.map(({ task }) => task))
+      setSelected(
+        remaining.flatMap(({ index }, nextIndex) =>
+          failedIndexes.includes(index) ? [nextIndex] : [],
+        ),
+      )
+      showToast(
+        `Added ${createdCount} task${createdCount === 1 ? '' : 's'}.`,
+        'success',
+      )
     }
 
     setError(
@@ -78,7 +103,10 @@ export function AiTaskBreakdown() {
     )
   }
 
-  const isPending = breakdown.isPending || createTask.isPending
+  const isPending = breakdown.isPending || createTask.isPending || isSaving
+  const selectedTitles = selected
+    .map((index) => suggestions[index]?.trim() ?? '')
+    .filter((title) => title.length > 0 && title.length <= 200)
 
   return (
     <section className="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-5">
@@ -130,10 +158,10 @@ export function AiTaskBreakdown() {
             <Button
               variant="primary"
               onClick={handleSaveSelected}
-              disabled={selected.length === 0 || isPending}
+              disabled={selectedTitles.length === 0 || isPending}
               className="!px-3 !py-1.5 text-xs"
             >
-              {createTask.isPending ? 'Saving...' : `Add selected (${selected.length})`}
+              {isSaving ? 'Saving...' : `Add selected (${selectedTitles.length})`}
             </Button>
           </div>
 

@@ -4,6 +4,7 @@ import { TaskFilters } from '../components/tasks/TaskFilters'
 import { TaskList } from '../components/tasks/TaskList'
 import { Pagination } from '../components/tasks/Pagination'
 import { TaskModal } from '../components/tasks/TaskModal'
+import { AiTaskBreakdown } from '../components/tasks/AiTaskBreakdown'
 import { useTasks } from '../hooks/useTasks'
 import { useDeleteTask } from '../hooks/useDeleteTask'
 import { useDeletedTasks } from '../hooks/useDeletedTasks'
@@ -87,6 +88,8 @@ export function HomePage() {
           )}
         </div>
       </div>
+
+      {!showTrash && <AiTaskBreakdown />}
 
       {!showTrash && <TaskFilters filters={filters} onChange={setFilters} />}
 
